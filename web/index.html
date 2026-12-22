@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Churn & LTV Predictor</title>
+    <!-- Google Fonts: Inter (Matches Figma mockup default font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top App Header -->
+    <header class="app-header">
+        <div class="header-logo">
+            <i class="fa-solid fa-bolt logo-icon"></i>
+            <h2>Churn & LTV Predictor</h2>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="dashboard-container">
+        <!-- Section 1: Data Upload Panel -->
+        <section class="upload-panel">
+            <h1>Upload customer data</h1>
+            <p class="panel-subtitle">Upload a CSV file with your customer records, then run the prediction.</p>
+            
+            <!-- File Drop Area -->
+            <div class="drop-zone" id="drop-zone">
+                <!-- State A: Default Empty Dropzone -->
+                <div class="drop-zone-default" id="drop-zone-default">
+                    <div class="upload-icon-box">
+                        <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                    </div>
+                    <div class="drop-zone-text">
+                        <p class="main-text">Drop a CSV file or <span class="browse-link">browse</span></p>
+                        <p class="sub-text">Customer data with purchase history, LTV signals, etc.</p>
+                    </div>
+                </div>
+                
+                <!-- State B: File Selected Active -->
+                <div class="drop-zone-selected" id="drop-zone-selected" style="display: none;">
+                    <div class="file-icon-box">
+                        <i class="fa-regular fa-file-lines"></i>
+                    </div>
+                    <div class="file-details">
+                        <p class="file-name" id="selected-file-name">filename.csv</p>
+                        <p class="file-size" id="selected-file-size">0.0 KB · Click to replace</p>
+                    </div>
+                    <button type="button" class="btn-remove-file" id="btn-remove-file" title="Remove file">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                
+            </div>
+            <input type="file" id="file-input" accept=".csv" style="display: none;">
+
+            <!-- Run Button -->
+            <button class="btn-predict" id="btn-predict" disabled>
+                <i class="fa-solid fa-bolt"></i> Run Batch Prediction
+            </button>
+        </section>
+
+        <!-- Section 2: Results Display Panel -->
+        <div class="results-container">
+            <!-- Empty State Placeholder (Visible initially) -->
+            <div class="empty-state" id="empty-state">
+                <i class="fa-solid fa-arrow-up-from-bracket empty-icon"></i>
+                <p>Upload a CSV file and run batch prediction to see results.</p>
+            </div>
+
+            <!-- Loading Spinner (Visible during prediction) -->
+            <div class="loading-state" id="loading-state" style="display: none;">
+                <span class="spinner"></span>
+                <p>Analyzing transactions, calculating RFM, and generating customer metrics...</p>
+            </div>
+
+            <!-- Metrics and Charts Display Grid (Visible after prediction success) -->
+            <div class="results-display" id="results-display" style="display: none;">
+                
+                <!-- Row 1: High Level Metric Cards -->
+                <div class="metrics-row">
+                    <div class="metric-card">
+                        <span class="card-label">Total Customers</span>
+                        <h2 class="card-value" id="res-total-customers">---</h2>
+                        <span class="card-subtext" id="res-total-customers-sub">records analyzed</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="card-label">Avg Churn Rate</span>
+                        <h2 class="card-value text-red" id="res-avg-churn">---%</h2>
+                        <span class="card-subtext" id="res-avg-churn-sub">--- at risk</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="card-label">Avg Predicted LTV</span>
+                        <h2 class="card-value" id="res-avg-ltv">$---</h2>
+                        <span class="card-subtext">per customer</span>
+                    </div>
+                    <div class="metric-card">
+                        <span class="card-label">Top Customer Spend</span>
+                        <h2 class="card-value" id="res-top-spend">$---</h2>
+                        <span class="card-subtext">highest-value customer</span>
+                    </div>
+                </div>
+
+                <!-- Row 2: Churn vs Retention Doughnut -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3>Churn vs Retention</h3>
+                        <p class="card-subtitle">Predicted customer outcomes</p>
+                    </div>
+                    
+                    <div class="doughnut-content">
+                        <div class="doughnut-chart-wrapper">
+                            <canvas id="churnDoughnutChart"></canvas>
+                        </div>
+                        
+                        <div class="doughnut-legend">
+                            <div class="legend-item"><span class="dot bg-green"></span> Retained</div>
+                            <div class="legend-item"><span class="dot bg-red"></span> Churned</div>
+                        </div>
+                        
+                        <div class="doughnut-metrics">
+                            <div class="doughnut-metric-item">
+                                <span class="d-val text-green" id="res-retained-count">---</span>
+                                <span class="d-lbl">Will retain</span>
+                            </div>
+                            <div class="doughnut-metric-item">
+                                <span class="d-val text-red" id="res-churned-count">---</span>
+                                <span class="d-lbl">Will churn</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Spend Distribution Bar -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3>Spend Distribution</h3>
+                        <p class="card-subtitle">Customers by spend range</p>
+                    </div>
+                    <div class="bar-chart-wrapper">
+                        <canvas id="spendBarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Row 4: Churn Risk by Inactivity Line -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3>Churn Risk by Inactivity</h3>
+                        <p class="card-subtitle">Predicted churn probability based on days since last purchase</p>
+                    </div>
+                    <div class="line-chart-wrapper">
+                        <canvas id="inactivityLineChart"></canvas>
+                    </div>
+                    
+                    <!-- Small cohort cards below line chart -->
+                    <div class="cohort-cards-grid">
+                        <div class="cohort-card">
+                            <h4 id="cohort-active-val">--%</h4>
+                            <span class="cohort-name">Active</span>
+                            <span class="cohort-desc">&lt; 30 days</span>
+                        </div>
+                        <div class="cohort-card">
+                            <h4 id="cohort-warm-val">--%</h4>
+                            <span class="cohort-name">Warm</span>
+                            <span class="cohort-desc">30–90 days</span>
+                        </div>
+                        <div class="cohort-card">
+                            <h4 id="cohort-cold-val">--%</h4>
+                            <span class="cohort-name">Cold</span>
+                            <span class="cohort-desc">90–180 days</span>
+                        </div>
+                        <div class="cohort-card">
+                            <h4 id="cohort-inactive-val">--%</h4>
+                            <span class="cohort-name">Inactive</span>
+                            <span class="cohort-desc">180+ days</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Bottom Action: Download CSV results -->
+                <div class="download-action-area">
+                    <button class="btn-download" id="btn-download-results">
+                        <i class="fa-solid fa-download"></i> Download Predicted Customer Scores (CSV)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Floating Help Button -->
+    <div class="floating-help" title="Help & Documentation">
+        <i class="fa-solid fa-question"></i>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
